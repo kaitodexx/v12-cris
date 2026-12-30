@@ -1,0 +1,63 @@
+name: Build CristianoVisual v12
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Fabric mod
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f build.gradle || { echo "::error::build.gradle is missing from the repository root."; exit 1; }
+          test -f settings.gradle || { echo "::error::settings.gradle is missing from the repository root."; exit 1; }
+          test -d src/main/java || { echo "::error::src/main/java is missing from the repository root."; exit 1; }
+          echo "CristianoVisual source files found."
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Prepare menu background
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f background.jpg ]; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+            mkdir -p src/main/resources/assets/cristianovisuals/textures/gui
+            magick background.jpg -auto-orient -resize '1920x1920>' src/main/resources/assets/cristianovisuals/textures/gui/menu_bg.png
+          else
+            echo "background.jpg not found; skipping optional menu background conversion."
+          fi
+
+      - name: Build mod
+        run: gradle build --no-daemon
+
+      - name: Upload JAR artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CristianoVisual-v12
+          path: build/libs/*.jar
+          if-no-files-found: error
